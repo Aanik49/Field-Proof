@@ -1,0 +1,294 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'CREW', 'INSPECTOR'];
+    }
+
+    function isValidJoinRole(role) {
+      return role in ['CREW', 'INSPECTOR'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('defaultRoleLabel' in data) || (data.defaultRoleLabel is string && data.defaultRoleLabel.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTeamProject(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             data.siteLocation is string && data.siteLocation.size() >= 1 && data.siteLocation.size() <= 160 &&
+             data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             data.shareToken is string && data.shareToken.size() >= 8 && data.shareToken.size() <= 40 &&
+             data.status in ['ACTIVE', 'COMPLETED', 'ARCHIVED'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             data.ownerId in data.memberUids &&
+             data.memberRoles is map && data.memberRoles.size() >= 1 && data.memberRoles.size() <= 50 &&
+             data.ownerId in data.memberRoles &&
+             data.memberRoles[data.ownerId] == 'ADMIN' &&
+             data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProjectInvite(data) {
+      return data.projectId is string && isValidId(data.projectId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 100 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             isValidJoinRole(data.defaultRole) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidEvidencePhoto(data) {
+      return data.photoCode is string && data.photoCode.size() >= 6 && data.photoCode.size() <= 32 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.photographerName is string && data.photographerName.size() >= 1 && data.photographerName.size() <= 80 &&
+             data.projectId is string && isValidId(data.projectId) &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 100 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             data.userId in data.memberUids &&
+             data.phase in ['ARRIVAL', 'BEFORE', 'PROGRESS', 'AFTER', 'DEPARTURE', 'ASSET'] &&
+             data.assetType in ['GENERAL', 'HANDHOLE', 'VAULT', 'SPLICE_POINT', 'POLE', 'PANEL'] &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.altitudeMeters is number && data.altitudeMeters >= -1000 && data.altitudeMeters <= 20000 &&
+             data.gpsAccuracyMeters is number && data.gpsAccuracyMeters >= 0 && data.gpsAccuracyMeters <= 100000 &&
+             data.streetAddress is string && data.streetAddress.size() <= 250 &&
+             data.verifiedUtcMillis is int && data.verifiedUtcMillis >= 0 &&
+             data.timeSource in ['NTP_VERIFIED', 'MONOTONIC_ANCHORED', 'DEVICE_OFFLINE'] &&
+             data.deviceClockDriftMs is int && data.deviceClockDriftMs >= -86400000000 && data.deviceClockDriftMs <= 86400000000 &&
+             data.isoValue is int && data.isoValue >= 0 && data.isoValue <= 409600 &&
+             data.shutterNanos is int && data.shutterNanos >= 0 && data.shutterNanos <= 60000000000 &&
+             data.evCompensation is int && data.evCompensation >= -48 && data.evCompensation <= 48 &&
+             data.whiteBalanceKelvin is int && data.whiteBalanceKelvin >= 1500 && data.whiteBalanceKelvin <= 15000 &&
+             data.rawCaptured is bool &&
+             data.rawFilePath is string && data.rawFilePath.size() <= 300 &&
+             data.localFilePath is string && data.localFilePath.size() <= 300 &&
+             data.sha256Hash is string && data.sha256Hash.size() == 64 &&
+             data.sha256Hash.matches('^[a-fA-F0-9]{64}$') &&
+             data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 250000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. USERS (PII ISOLATED TO OWNER) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'defaultRoleLabel', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'defaultRoleLabel', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 2. TEAMSPACE PROJECTS ---
+    match /projects/{projectId} {
+      function isProjectMember() {
+        return isSignedIn() && request.auth.uid in existing().memberUids;
+      }
+
+      function isProjectAdmin() {
+        return isProjectMember() &&
+               (existing().ownerId == request.auth.uid || existing().memberRoles[request.auth.uid] == 'ADMIN');
+      }
+
+      function isProjectCrewOrAdmin() {
+        return isProjectMember() &&
+               existing().memberRoles[request.auth.uid] in ['ADMIN', 'CREW'];
+      }
+
+      function isSelfJoinAction() {
+        return isSignedIn() &&
+               !(request.auth.uid in existing().memberUids) &&
+               existing().status == 'ACTIVE' &&
+               incoming().memberUids.hasAll(existing().memberUids) &&
+               incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+               request.auth.uid in incoming().memberUids &&
+               incoming().memberRoles.keys().hasAll(existing().memberRoles.keys()) &&
+               incoming().memberRoles.size() == existing().memberRoles.size() + 1 &&
+               isValidJoinRole(incoming().memberRoles[request.auth.uid]) &&
+               incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberRoles', 'updatedAt']) &&
+               exists(/databases/$(database)/documents/project_invites/$(existing().inviteCode));
+      }
+
+      allow get: if isValidId(projectId) && isProjectMember();
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'name', 'clientName', 'siteLocation', 'inviteCode',
+                         'shareToken', 'status', 'memberUids', 'memberRoles', 'photoCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'name', 'clientName', 'siteLocation', 'inviteCode',
+                         'shareToken', 'status', 'memberUids', 'memberRoles', 'photoCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTeamProject(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       isValidTeamProject(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().shareToken == existing().shareToken &&
+                       (
+                         // Action 1: Admin edits project details, members, roles, or status
+                         (isProjectAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'name', 'clientName', 'siteLocation', 'status', 'memberUids',
+                            'memberRoles', 'photoCount', 'updatedAt'
+                          ])) ||
+                         // Action 2: Crew or Admin updates photo count on capture
+                         (isProjectCrewOrAdmin() &&
+                          existing().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['photoCount', 'updatedAt'])) ||
+                         // Action 3: Non-member joins active Teamspace via valid invite code as CREW or INSPECTOR
+                         isSelfJoinAction()
+                       );
+
+      allow delete: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 3. PROJECT INVITE LOOKUP (NO LISTING) ---
+    match /project_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['projectId', 'ownerId', 'projectName', 'clientName', 'defaultRole', 'createdAt']) &&
+                       incoming().keys().hasOnly(['projectId', 'ownerId', 'projectName', 'clientName', 'defaultRole', 'createdAt']) &&
+                       isValidProjectInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/projects/$(incoming().projectId));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 4. TAMPER-PROOF EVIDENCE PHOTOS ---
+    match /evidence_photos/{photoId} {
+      function canReadPhoto() {
+        return isSignedIn() && request.auth.uid in existing().memberUids;
+      }
+
+      function parentProject(pid) {
+        return get(/databases/$(database)/documents/projects/$(pid)).data;
+      }
+
+      function isUploaderOrProjectAdmin() {
+        return isSignedIn() &&
+               (existing().userId == request.auth.uid ||
+                parentProject(existing().projectId).ownerId == request.auth.uid ||
+                parentProject(existing().projectId).memberRoles[request.auth.uid] == 'ADMIN');
+      }
+
+      allow get: if isValidId(photoId) && canReadPhoto();
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(photoId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'photoCode', 'userId', 'photographerName', 'projectId', 'projectName',
+                         'clientName', 'memberUids', 'phase', 'assetType', 'notes',
+                         'latitude', 'longitude', 'altitudeMeters', 'gpsAccuracyMeters',
+                         'streetAddress', 'verifiedUtcMillis', 'timeSource', 'deviceClockDriftMs',
+                         'isoValue', 'shutterNanos', 'evCompensation', 'whiteBalanceKelvin',
+                         'rawCaptured', 'rawFilePath', 'localFilePath', 'sha256Hash',
+                         'thumbnailBase64', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'photoCode', 'userId', 'photographerName', 'projectId', 'projectName',
+                         'clientName', 'memberUids', 'phase', 'assetType', 'notes',
+                         'latitude', 'longitude', 'altitudeMeters', 'gpsAccuracyMeters',
+                         'streetAddress', 'verifiedUtcMillis', 'timeSource', 'deviceClockDriftMs',
+                         'isoValue', 'shutterNanos', 'evCompensation', 'whiteBalanceKelvin',
+                         'rawCaptured', 'rawFilePath', 'localFilePath', 'sha256Hash',
+                         'thumbnailBase64', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEvidencePhoto(incoming()) &&
+                       exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+                       request.auth.uid in parentProject(incoming().projectId).memberUids &&
+                       parentProject(incoming().projectId).memberRoles[request.auth.uid] in ['ADMIN', 'CREW'];
+
+      // Anti-tamper invariant: cryptographic hash, timestamp, GPS, EXIF, and uploader are immutable!
+      allow update: if isSignedIn() &&
+                       isValidId(photoId) &&
+                       isValidEvidencePhoto(incoming()) &&
+                       incoming().photoCode == existing().photoCode &&
+                       incoming().userId == existing().userId &&
+                       incoming().projectId == existing().projectId &&
+                       incoming().latitude == existing().latitude &&
+                       incoming().longitude == existing().longitude &&
+                       incoming().verifiedUtcMillis == existing().verifiedUtcMillis &&
+                       incoming().timeSource == existing().timeSource &&
+                       incoming().sha256Hash == existing().sha256Hash &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Uploader or Project Admin annotates notes/phase/asset tag
+                         (isUploaderOrProjectAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'phase', 'assetType', 'updatedAt'])) ||
+                         // Action 2: Project Admin syncs memberUids when team roster changes
+                         (isUploaderOrProjectAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(photoId) && isUploaderOrProjectAdmin();
+    }
+  }
+}

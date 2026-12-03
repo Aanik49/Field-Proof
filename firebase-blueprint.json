@@ -1,0 +1,321 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated field photographer profile with private email isolated to owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Photographer full name shown on photo stamps and reports."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (PII, owner-readable only)."
+        },
+        "defaultRoleLabel": {
+          "type": "string",
+          "description": "Job title or crew badge shown on inspection stamps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "TeamProject": {
+      "title": "TeamProject",
+      "description": "Teamspace project organizing field photos by project, client, and location with role-based permissions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the project administrator who created the Teamspace."
+        },
+        "name": {
+          "type": "string",
+          "description": "Project title."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client or agency name."
+        },
+        "siteLocation": {
+          "type": "string",
+          "description": "Job site address or corridor name."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Alphanumeric code allowing crew or inspectors to join the Teamspace."
+        },
+        "shareToken": {
+          "type": "string",
+          "description": "Read-only inspection link token for client sharing."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "COMPLETED", "ARCHIVED"],
+          "description": "Project lifecycle status."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 50) of member UIDs authorized to access this project."
+        },
+        "memberRoles": {
+          "type": "object",
+          "description": "Map of UID to role (ADMIN, CREW, INSPECTOR)."
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Total number of evidence photos linked to this project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "clientName",
+        "siteLocation",
+        "inviteCode",
+        "shareToken",
+        "status",
+        "memberUids",
+        "memberRoles",
+        "photoCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectInvite": {
+      "title": "ProjectInvite",
+      "description": "Lookup record keyed by inviteCode allowing crew or inspectors with the secret code to join a Teamspace.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "Target TeamProject document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the project owner."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Project title preview."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client name preview."
+        },
+        "defaultRole": {
+          "type": "string",
+          "enum": ["CREW", "INSPECTOR"],
+          "description": "Default role assigned when joining with this code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["projectId", "ownerId", "projectName", "clientName", "defaultRole", "createdAt"]
+    },
+    "EvidencePhoto": {
+      "title": "EvidencePhoto",
+      "description": "Tamper-proof field photo metadata, cryptographic hash, NTP timestamp, GPS coordinates, manual optical EXIF, and cloud preview.",
+      "type": "object",
+      "properties": {
+        "photoCode": {
+          "type": "string",
+          "description": "Unique verification code linking the photo to its metadata."
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the photographer who captured the evidence."
+        },
+        "photographerName": {
+          "type": "string",
+          "description": "Photographer display name at capture time."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent TeamProject document ID."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Denormalized project name."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Denormalized client name."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized project member UIDs (max 50) for zero-lookup rule evaluation."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["ARRIVAL", "BEFORE", "PROGRESS", "AFTER", "DEPARTURE", "ASSET"],
+          "description": "Inspection or crew workflow phase."
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["GENERAL", "HANDHOLE", "VAULT", "SPLICE_POINT", "POLE", "PANEL"],
+          "description": "Tagged buried or field infrastructure asset category."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Field inspector or crew notes."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "WGS84 GPS latitude."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "WGS84 GPS longitude."
+        },
+        "altitudeMeters": {
+          "type": "number",
+          "description": "GPS elevation in meters."
+        },
+        "gpsAccuracyMeters": {
+          "type": "number",
+          "description": "Horizontal GPS accuracy radius in meters."
+        },
+        "streetAddress": {
+          "type": "string",
+          "description": "Geocoded street address at capture location."
+        },
+        "verifiedUtcMillis": {
+          "type": "integer",
+          "description": "Network-verified NTP UTC epoch timestamp in milliseconds."
+        },
+        "timeSource": {
+          "type": "string",
+          "enum": ["NTP_VERIFIED", "MONOTONIC_ANCHORED", "DEVICE_OFFLINE"],
+          "description": "Verification status of capture clock."
+        },
+        "deviceClockDriftMs": {
+          "type": "integer",
+          "description": "Measured delta between device wall clock and network NTP time."
+        },
+        "isoValue": {
+          "type": "integer",
+          "description": "Camera ISO sensitivity used for capture."
+        },
+        "shutterNanos": {
+          "type": "integer",
+          "description": "Exposure duration in nanoseconds."
+        },
+        "evCompensation": {
+          "type": "integer",
+          "description": "Exposure compensation step value."
+        },
+        "whiteBalanceKelvin": {
+          "type": "integer",
+          "description": "White balance color temperature in Kelvin."
+        },
+        "rawCaptured": {
+          "type": "boolean",
+          "description": "Whether a companion RAW/DNG image file was captured locally."
+        },
+        "rawFilePath": {
+          "type": "string",
+          "description": "On-device path to the companion RAW/DNG capture."
+        },
+        "localFilePath": {
+          "type": "string",
+          "description": "On-device path to the full-resolution stamped JPEG."
+        },
+        "sha256Hash": {
+          "type": "string",
+          "description": "Immutable 64-character SHA-256 anti-tamper digest."
+        },
+        "thumbnailBase64": {
+          "type": "string",
+          "description": "Compressed cloud backup JPEG preview (Base64, max 250KB)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "photoCode",
+        "userId",
+        "photographerName",
+        "projectId",
+        "projectName",
+        "clientName",
+        "memberUids",
+        "phase",
+        "assetType",
+        "notes",
+        "latitude",
+        "longitude",
+        "altitudeMeters",
+        "gpsAccuracyMeters",
+        "streetAddress",
+        "verifiedUtcMillis",
+        "timeSource",
+        "deviceClockDriftMs",
+        "isoValue",
+        "shutterNanos",
+        "evCompensation",
+        "whiteBalanceKelvin",
+        "rawCaptured",
+        "rawFilePath",
+        "localFilePath",
+        "sha256Hash",
+        "thumbnailBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents owned strictly by each authenticated user."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/TeamProject" },
+      "description": "Role-gated Teamspace projects organized by project, client, and site location."
+    },
+    "/project_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ProjectInvite" },
+      "description": "Secret invite-code lookup documents for joining a Teamspace."
+    },
+    "/evidence_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/EvidencePhoto" },
+      "description": "Tamper-proof field evidence photos with denormalized memberUids and immutable cryptographic metadata."
+    }
+  }
+}

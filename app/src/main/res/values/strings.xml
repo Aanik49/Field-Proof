@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">FieldProof</string>
+    <string name="tagline_subtitle">Tamper-proof manual RAW field documentation</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_evidence">Evidence</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_teamspace">Teamspace</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="camera_permission_title">Camera &amp; Precision GPS Required</string>
+    <string name="camera_permission_body">FieldProof uses hardware manual camera controls and GPS coordinates to stamp verifiable time, location, and anti-tamper hashes onto every field photo.</string>
+    <string name="grant_permissions">Enable Camera &amp; GPS</string>
+    <string name="capture_shutter_cd">Capture verified evidence photo</string>
+    <string name="toggle_histogram_cd">Toggle live RGB and luminance histogram</string>
+    <string name="toggle_grid_cd">Toggle composition grid</string>
+    <string name="toggle_raw_cd">Toggle RAW DNG capture</string>
+    <string name="sync_status_cloud">Cloud Verified</string>
+    <string name="sync_status_offline">Queued Offline</string>
+</resources>
